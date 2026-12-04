@@ -248,6 +248,32 @@ export class StringifiedObject {
 /**
  * Stringify an object to props to HTML attributes
  */
+/**
+ * Returns true when the name has only the characters that HTML
+ * allows in an attribute name. Spaces, quotes, `>`, `/`, `=` and
+ * control characters are not allowed.
+ * https://html.spec.whatwg.org/multipage/syntax.html#attributes-2
+ */
+function isValidAttributeName(name: string): boolean {
+  if (!name) {
+    return false
+  }
+  for (const char of name) {
+    const code = char.charCodeAt(0)
+    if (code <= 0x20 || (code >= 0x7f && code <= 0x9f) || `"'>/=`.includes(char)) {
+      return false
+    }
+  }
+  return true
+}
+
+/**
+ * Escapes an attribute value that is wrapped in double quotes
+ */
+function escapeAttributeValue(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+}
+
 export function stringifyAttributes(props: any, namespace?: string): string {
   const attributes = Object.keys(props)
   if (attributes.length === 0) {
@@ -286,6 +312,14 @@ export function stringifyAttributes(props: any, namespace?: string): string {
       const attribute = propInfo.attribute
 
       /**
+       * Ignore attribute names with characters that HTML does not
+       * allow in a name. Such a name could add other attributes
+       */
+      if (!isValidAttributeName(attribute)) {
+        return result
+      }
+
+      /**
        * Boolean properties
        */
       if (value === true) {
@@ -297,21 +331,22 @@ export function stringifyAttributes(props: any, namespace?: string): string {
        * Encoding rules for certain properties.
        *
        * - Class values can be objects with conditionals
-       * - Non-booleanish and numeric properties will be html escaped
-       * - Arrays will be concatenated into a string list and html escaped
+       * - Arrays are concatenated into a string list
+       * - Each value is html escaped, since the output is marked
+       *   as safe and the template does not escape it again
        */
       if (key === 'class') {
-        value = `"${classNames(value)}"`
+        value = classNames(value)
       } else if (Array.isArray(value)) {
-        value = `"${value.join(propInfo.commaSeparated ? ',' : ' ')}"`
+        value = value.join(propInfo.commaSeparated ? ',' : ' ')
       } else {
-        value = `"${String(value)}"`
+        value = String(value)
       }
 
       /**
        * Push attribute value string
        */
-      result.push(`${attribute}=${value}`)
+      result.push(`${attribute}="${escapeAttributeValue(value)}"`)
       return result
     }, [])
     .join(' ')

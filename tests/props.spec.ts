@@ -192,3 +192,30 @@ test.group('ComponentProps', () => {
     )
   })
 })
+
+test.group('ComponentProps | escaping', () => {
+  test('escape attribute values', ({ assert }) => {
+    const input = '" onmouseover="alert(1)'
+    const props = new ComponentProps({ title: input, class: [input], rel: [input] })
+
+    assert.equal(
+      props.toAttrs().value,
+      'title="&quot; onmouseover=&quot;alert(1)" class="&quot; onmouseover=&quot;alert(1)" rel="&quot; onmouseover=&quot;alert(1)"'
+    )
+  })
+
+  test('escape alpine attribute values', ({ assert }) => {
+    const props = new ComponentProps({ x: { data: '" onclick="alert(1)' } })
+    assert.equal(props.toAttrs().value, 'x-data="&quot; onclick=&quot;alert(1)"')
+  })
+
+  test('ignore attribute names with characters that HTML does not allow', ({ assert }) => {
+    const props = new ComponentProps({
+      'title onclick=alert(1) x': 'y',
+      'a"b': '1',
+      'x>y': '1',
+      'data-ok': '1',
+    })
+    assert.equal(props.toAttrs().value, 'data-ok="1"')
+  })
+})
