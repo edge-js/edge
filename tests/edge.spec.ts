@@ -14,6 +14,7 @@ import { join } from 'node:path'
 import { test } from '@japa/runner'
 
 import { Edge } from '../src/edge/main.js'
+import { Loader } from '../src/loader.js'
 import { migrate } from '../src/migrate/plugin.js'
 import { edgeGlobals } from '../src/edge/globals.js'
 
@@ -432,6 +433,19 @@ test.group('Edge', () => {
     edge.configure({ cache: true })
     const output1 = await edge.render('foo', { username: 'virk' })
     assert.equal(output1.trim(), 'Hello virk')
+  })
+
+  test('refresh cached components when configure replaces the loader', async ({ assert, fs }) => {
+    const edge = Edge.create({ cache: true })
+    await fs.create('a/components/foo.edge', 'Foo')
+    await fs.create('b/components/bar.edge', 'Bar')
+    edge.mount(join(fs.basePath, 'a'))
+    assert.equal(await edge.renderRaw('@!foo()'), 'Foo')
+
+    edge.configure({ cache: true, loader: new Loader() })
+    edge.mount(join(fs.basePath, 'b'))
+    assert.equal(await edge.renderRaw('@!bar()'), 'Bar')
+    assert.equal(await edge.renderRaw('@!foo()'), '@!foo()')
   })
 
   test('refresh components list on each render', async ({ assert, fs }) => {

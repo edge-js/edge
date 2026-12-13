@@ -86,9 +86,11 @@ class SuperChargedComponents {
  * components directory of all the disk to Edge tags.
  */
 const instances = new WeakMap<Edge, SuperChargedComponents>()
-export const pluginSuperCharged: PluginFn<{ recurring: boolean }> = (edge, firstRun) => {
-  if (firstRun) {
-    instances.set(edge, new SuperChargedComponents(edge))
+export const pluginSuperCharged: PluginFn<{ recurring: boolean }> = (edge) => {
+  let instance = instances.get(edge)
+  if (!instance) {
+    instance = new SuperChargedComponents(edge)
+    instances.set(edge, instance)
   }
-  instances.get(edge)!.refreshComponents()
+  instance.refreshComponents()
 }

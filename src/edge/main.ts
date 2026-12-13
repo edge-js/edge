@@ -117,8 +117,12 @@ export class Edge {
    * Re-configure an existing edge instance
    */
   configure(options: EdgeOptions) {
-    if (options.loader) {
+    if (options.loader && options.loader !== this.loader) {
       this.loader = options.loader
+      // Discover components after the new loader's disks have been mounted.
+      for (const plugin of this.#bundledPlugins) {
+        plugin.executed = false
+      }
     } else if (!this.loader) {
       this.loader = new Loader()
     }
