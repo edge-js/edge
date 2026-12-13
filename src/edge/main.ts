@@ -118,10 +118,19 @@ export class Edge {
    */
   configure(options: EdgeOptions) {
     if (options.loader) {
+      if (options.loader !== this.loader) {
+        // Discover components after the new loader's disks have been mounted.
+        for (const plugin of this.#bundledPlugins) {
+          plugin.executed = false
+        }
+      }
       this.loader = options.loader
     } else if (!this.loader) {
       this.loader = new Loader()
     }
+
+    const previousCompiler = this.compiler
+    const previousAsyncCompiler = this.asyncCompiler
 
     this.compiler = new Compiler(this.loader, this.tags, this.processor, {
       cache: !!options.cache,
@@ -132,6 +141,17 @@ export class Edge {
       cache: !!options.cache,
       async: true,
     })
+
+    /**
+     * Keep the tags claimed on the previous compilers. Plugins run
+     * once and do not claim them again on the new compilers
+     */
+    if (previousCompiler?.claimTagFn) {
+      this.compiler.claimTag(previousCompiler.claimTagFn)
+    }
+    if (previousAsyncCompiler?.claimTagFn) {
+      this.asyncCompiler.claimTag(previousAsyncCompiler.claimTagFn)
+    }
   }
 
   /**
