@@ -12,6 +12,22 @@ import { htmlSafe } from '../template.js'
 import { stringifyAttributes } from '../utils.js'
 
 /**
+ * Keys without "." or "[" are plain property names for lodash too (it
+ * only parses paths containing those characters), so they can skip
+ * lodash's path parsing.
+ */
+function isPlainKey(key: unknown): key is string {
+  return (
+    typeof key === 'string' &&
+    !key.includes('.') &&
+    !key.includes('[') &&
+    key !== '__proto__' &&
+    key !== 'constructor' &&
+    key !== 'prototype'
+  )
+}
+
+/**
  * Representation of component props with ability to serialize
  * them into HTML attributes
  */
@@ -55,6 +71,20 @@ export class ComponentProps {
    * Returns a new props bag with only the mentioned keys
    */
   only(keys: string[]) {
+    if (
+      this.#values !== null &&
+      this.#values !== undefined &&
+      Array.isArray(keys) &&
+      keys.every(isPlainKey)
+    ) {
+      const picked: Record<string, any> = {}
+      for (const key of keys) {
+        if (key in this.#values) {
+          picked[key] = this.#values[key]
+        }
+      }
+      return new ComponentProps(picked)
+    }
     return new ComponentProps(lodash.pick(this.#values, keys))
   }
 
@@ -62,6 +92,43 @@ export class ComponentProps {
    * Returns a new props bag with except the mentioned keys
    */
   except(keys: string[]) {
+    if (
+      this.#values !== null &&
+      this.#values !== undefined &&
+      Array.isArray(keys) &&
+      keys.every(isPlainKey)
+    ) {
+      /**
+       * Same result as lodash.omit for plain keys: a shallow copy of the
+       * own and inherited enumerable keys and own symbols, minus the keys.
+       */
+      const omitted: Record<string | symbol, any> = {}
+      for (const key in this.#values) {
+        if (keys.includes(key)) {
+          continue
+        }
+        if (key === '__proto__') {
+          Object.defineProperty(omitted, key, {
+            value: this.#values[key],
+            enumerable: true,
+            configurable: true,
+            writable: true,
+          })
+        } else {
+          omitted[key] = this.#values[key]
+        }
+      }
+      let source: any = this.#values
+      while (source) {
+        for (const symbol of Object.getOwnPropertySymbols(source)) {
+          if (Object.prototype.propertyIsEnumerable.call(source, symbol)) {
+            omitted[symbol] = (this.#values as any)[symbol]
+          }
+        }
+        source = Object.getPrototypeOf(source)
+      }
+      return new ComponentProps(omitted)
+    }
     return new ComponentProps(lodash.omit(this.#values, keys))
   }
 

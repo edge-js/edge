@@ -274,6 +274,24 @@ function escapeAttributeValue(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 }
 
+/**
+ * "find" builds a new info object for every data-*, aria-* and unknown
+ * attribute it is asked about. Attribute names repeat on every render,
+ * so the lookups are cached (bounded, names can come from data).
+ */
+const attributeInfoCache: Map<string, ReturnType<typeof find>> = new Map()
+function findAttributeInfo(key: string) {
+  let info = attributeInfoCache.get(key)
+  if (info === undefined) {
+    info = find(html, key)
+    if (attributeInfoCache.size >= 2_000) {
+      attributeInfoCache.clear()
+    }
+    attributeInfoCache.set(key, info)
+  }
+  return info
+}
+
 export function stringifyAttributes(props: any, namespace?: string): string {
   const attributes = Object.keys(props)
   if (attributes.length === 0) {
@@ -300,7 +318,7 @@ export function stringifyAttributes(props: any, namespace?: string): string {
         return result
       }
 
-      const propInfo = find(html, key)
+      const propInfo = findAttributeInfo(key)
 
       /**
        * Ignore unknown attributes

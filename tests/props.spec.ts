@@ -8,6 +8,7 @@
  */
 
 import { test } from '@japa/runner'
+import lodash from '@poppinss/utils/lodash'
 import { ComponentProps } from '../src/component/props.js'
 
 test.group('ComponentProps', () => {
@@ -218,4 +219,40 @@ test.group('ComponentProps | escaping', () => {
     })
     assert.equal(props.toAttrs().value, 'data-ok="1"')
   })
+})
+
+test.group('ComponentProps | plain key fast paths', () => {
+  const symbol = Symbol('meta')
+  const inherited = Object.create({ inheritedKey: 'from proto' })
+  const values = Object.assign(inherited, {
+    'title': 'Hello',
+    'empty': '',
+    'nothing': null,
+    'undef': undefined,
+    'zero': 0,
+    'wire:key': 'row-1',
+    'x-on:click': 'open = true',
+    'nested': { deep: { value: 1 } },
+    'dotted.key': 'literal dotted',
+    [symbol]: 'symbol value',
+  })
+
+  test('only and except match lodash')
+    .with([
+      { keys: ['title', 'wire:key'] },
+      { keys: ['missing', 'inheritedKey'] },
+      { keys: ['nested.deep.value', 'title'] },
+      { keys: ['dotted.key'] },
+      { keys: ['constructor', 'toString'] },
+      { keys: [] },
+    ])
+    .run(({ assert }, { keys: list }) => {
+      const props = new ComponentProps(values)
+      assert.deepEqual(props.only(list).all(), lodash.pick(values, list))
+      const omitted = props.except(list).all()
+      const expected = lodash.omit(values, list)
+      assert.deepEqual(omitted, expected)
+      assert.deepEqual(Object.keys(omitted), Object.keys(expected))
+      assert.strictEqual(omitted[symbol as any], expected[symbol as any])
+    })
 })

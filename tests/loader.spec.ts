@@ -351,3 +351,29 @@ test.group('Loader | listComponents', () => {
     ])
   })
 })
+
+test.group('Loader | makePath cache', () => {
+  test('re-resolve paths after a disk is mounted again', ({ assert, fs }) => {
+    const loader = new Loader()
+    loader.mount('default', join(fs.basePath, 'a'))
+    assert.equal(loader.makePath('foo'), join(fs.basePath, 'a', 'foo.edge'))
+
+    loader.mount('default', join(fs.basePath, 'b'))
+    assert.equal(loader.makePath('foo'), join(fs.basePath, 'b', 'foo.edge'))
+
+    loader.unmount('default')
+    assert.throws(() => loader.makePath('foo'), '"default" namespace is not mounted')
+  })
+
+  test('re-resolve paths after a template is registered or removed', ({ assert, fs }) => {
+    const loader = new Loader()
+    loader.mount('default', fs.basePath)
+    assert.equal(loader.makePath('foo'), join(fs.basePath, 'foo.edge'))
+
+    loader.register('foo', { template: 'Hello' })
+    assert.equal(loader.makePath('foo'), 'foo')
+
+    loader.remove('foo')
+    assert.equal(loader.makePath('foo'), join(fs.basePath, 'foo.edge'))
+  })
+})
