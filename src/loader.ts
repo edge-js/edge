@@ -32,6 +32,14 @@ export class Loader implements LoaderContract {
   #preRegistered: Map<string, LoaderTemplate> = new Map()
 
   /**
+   * Resolved paths for "makePath". Every component call resolves its
+   * template path, so this saves a "path.join" per render. Cleared
+   * whenever a disk is mounted/unmounted or a template is registered
+   * or removed, since those change the outcome.
+   */
+  #pathsCache: Map<string, string> = new Map()
+
+  /**
    * Reads the content of a template from the disk. An exception is raised
    * when file is missing or if `readFileSync` returns an error.
    */
@@ -218,6 +226,7 @@ export class Loader implements LoaderContract {
    */
   mount(diskName: string, dirPath: string | URL): void {
     this.#mountedDirs.set(diskName, typeof dirPath === 'string' ? dirPath : fileURLToPath(dirPath))
+    this.#pathsCache.clear()
   }
 
   /**
@@ -229,6 +238,7 @@ export class Loader implements LoaderContract {
    */
   unmount(diskName: string): void {
     this.#mountedDirs.delete(diskName)
+    this.#pathsCache.clear()
   }
 
   /**
@@ -244,6 +254,20 @@ export class Loader implements LoaderContract {
    * @throws Error if disk is not mounted and attempting to make path for it.
    */
   makePath(templatePath: string): string {
+    const cached = this.#pathsCache.get(templatePath)
+    if (cached !== undefined) {
+      return cached
+    }
+
+    const absPath = this.#makePath(templatePath)
+    if (this.#pathsCache.size >= 10_000) {
+      this.#pathsCache.clear()
+    }
+    this.#pathsCache.set(templatePath, absPath)
+    return absPath
+  }
+
+  #makePath(templatePath: string): string {
     /**
      * Return the template path as it is, when it is registered
      * dynamically
@@ -338,6 +362,7 @@ export class Loader implements LoaderContract {
     }
 
     this.#preRegistered.set(templatePath, contents)
+    this.#pathsCache.clear()
   }
 
   /**
@@ -345,6 +370,7 @@ export class Loader implements LoaderContract {
    */
   remove(templatePath: string) {
     this.#preRegistered.delete(templatePath)
+    this.#pathsCache.clear()
   }
 
   /**
